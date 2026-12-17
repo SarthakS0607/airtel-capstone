@@ -355,3 +355,59 @@ pytest -q tests/test_part_b.py
 
 Part B should only be marked complete after all six reconciliation rows show `match = True`, the q01 unpaged count is 31, the required output files exist and the Part B tests pass.
 
+## Part C — Statistical Analysis and Evidence (14 marks)
+
+Part C studies how long support tickets take to get resolved and checks how reliable the conclusions are. Only closed tickets (tickets with a recorded `resolution_hours`) are used for the main analysis.
+
+### Implementation
+
+- `part_c_stats.py` calculates descriptive statistics, outliers, sample comparisons, bootstrap results, five hypothesis tests, city confidence intervals and Type I error/power simulations.
+- `charts.py` contains three chart functions. Each function returns a Matplotlib figure and does not save an image.
+- `tests/test_charts.py` checks the chart titles and required chart properties.
+
+### Findings from the closed tickets
+
+The analysis used 3,492 closed tickets. Average resolution time was 26.07 hours and the median was 21.9 hours. The sample standard deviation was 16.71 hours and the population standard deviation was 16.70 hours. The distribution was right-skewed (2.06), meaning a smaller number of tickets took much longer than most tickets. The first and third quartiles were 14.9 and 32.9 hours.
+
+### Outlier review
+
+The upper-outlier counts were 254 using the IQR multiplier 1.0, 160 using 1.5, 34 using 3.0, and 64 using an absolute z-score above 3. The 1.5 IQR rule is a practical middle option for manual review: it flags 160 tickets. The 1.0 rule is looser and sends 94 more tickets for review. The 3.0 rule is stricter and flags 126 fewer tickets, but may miss tickets that are unusually slow.
+
+### Sampling and bootstrap
+
+Three samples of about 400 tickets were compared. Simple random sampling had a mean error of about 0.49 hours and city TVD of 0.063. Stratified sampling by city had a mean error of about 1.36 hours and city TVD of 0.002. The convenience sample had a mean error of about 2.94 hours and city TVD of 0.828. This shows why a sample that is easy to collect may not represent the full ticket population.
+
+The bootstrap used 500 samples of 50 tickets with replacement. The theoretical standard error was about 2.36 hours and the empirical standard deviation of sample means was within the required 2.2–2.6 range. The sample-mean distribution was less skewed than the original ticket-resolution distribution, illustrating the Central Limit Theorem.
+
+### Hypothesis tests (C-1)
+
+All tests use a 5% significance level. A result below 0.05 is treated as evidence against the null hypothesis; it does not prove a cause.
+
+- **T1 — Average resolution time versus 24 hours.** H0: the mean is 24 hours. H1: it is different from 24 hours. A one-sample t-test is suitable because one group mean is compared with a fixed value. The result was about 7.30, so H0 was rejected. The average resolution time differs from 24 hours.
+- **T2 — Weekday versus weekend.** H0: the two average resolution times are equal. H1: they differ. An independent two-sample test is suitable because weekday and weekend tickets are separate groups. The result was about -1.34 and the p-value was above 0.05, so H0 was not rejected. The data does not provide strong evidence of a difference.
+- **T3 — Agent hours before versus after.** H0: the average before/after difference is zero. H1: it is not zero. A paired test is suitable because each agent has both a before and an after value. The result was about 4.82, so H0 was rejected. The paired agent measurements show a change.
+- **T4 — Mean resolution time across four metro cities.** H0: all four city means are equal. H1: at least one city mean differs. One-way ANOVA is suitable because it compares means across more than two independent groups. The result was about 12.38, so H0 was rejected. At least one city has a different mean; this test alone does not identify which pair differs.
+- **T5 — City and support channel.** H0: channel mix does not depend on city. H1: there is an association. A chi-square independence test is suitable because both variables are categories. The result was about 42.39, so H0 was rejected. The channel mix differs across the four cities.
+
+### Confidence intervals
+
+The 95% confidence intervals for mean resolution time were approximately: Bengaluru 22.35–24.74 hours (602 tickets), Delhi 24.49–27.20 (651), Hyderabad 28.19–32.06 (397), and Mumbai 24.57–27.10 (571). These intervals show the range of plausible values for each city's average based on this sample.
+
+### Type I error and power (C-2)
+
+A Type I error means reporting a difference when the true mean is still 24 hours. In the simulation, its measured rate was 0.0685 with samples of 40 and 0.0555 with samples of 160. Power is the chance of detecting a real difference when the true mean is 28 hours. It was 0.26 with samples of 40 and 0.8915 with samples of 160. Larger samples make it much easier to detect a real difference. The trade-off is reviewing 120 more tickets per study (160 instead of 40).
+
+### Charts (C-3)
+
+- **City bar chart:** For care managers. It compares average resolution hours across Bengaluru, Delhi, Hyderabad and Mumbai. A bar chart makes city-to-city differences easy to compare.
+- **Resolution histogram:** For the support operations team. It shows how the 3,492 closed-ticket resolution times are spread out and makes the long right tail visible. A histogram is suitable for showing a numeric distribution.
+- **Feature correlation heatmap:** For the analytics team. It shows pairwise relationships between numeric subscriber features in the Part B feature file. A heatmap makes stronger positive and negative relationships easy to spot; correlation does not prove cause and effect.
+
+### Re-running Part C
+
+Run `python part_c_stats.py` from the project root. Run `pytest -q tests/test_charts.py` to test the chart functions. The test output is saved in `outputs/pytest_charts.txt`. The chart functions return figures but do not save rendered chart images.
+
+### Required Part C outputs
+
+`outputs/descriptives.csv`, `outputs/outliers.csv`, `outputs/sampling.csv`, `outputs/clt.json`, `outputs/hypothesis_tests.csv`, `outputs/confidence_intervals.csv`, `outputs/error_rates.csv` and `outputs/pytest_charts.txt`.
+
