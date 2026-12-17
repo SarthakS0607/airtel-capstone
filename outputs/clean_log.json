@@ -9,9 +9,9 @@
   "signup_date_invalid_flagged": 18,
   "subscribers_out": 2388,
   "tickets_out": 3568,
-  "usage_rows_out": 14328,
+  "usage_rows_out": 6060,
   "rejected_tickets": 14,
-  "rejected_usage_rows": 72,
+  "rejected_usage_rows": 36,
   "sha256_run1": "6d8c14e4acd74d1ff3cc76b592071ea17bd63922371abcd73bb19363ba4cbd3d",
   "sha256_run2": "6d8c14e4acd74d1ff3cc76b592071ea17bd63922371abcd73bb19363ba4cbd3d"
 }
