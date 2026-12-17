@@ -1,0 +1,22 @@
+Decision Memo — Priority Queue
+
+The urgency-only queue handles tickets based on urgency and waiting
+time. It is simple and gives priority to customers with urgent issues,
+but it does not consider their likelihood of leaving.
+
+The risk-aware queue also considers churn risk after urgency.
+Its churn rate is 0.6087, compared with
+0.1200 for the urgency-only queue.
+This represents a lift of 4.39 times.
+
+The urgency-only queue contains 17 Low-risk tickets.
+The risk-aware approach can therefore help the retention team focus
+on customers who are more likely to churn.
+
+However, risk-aware ranking may deprioritize lower-risk customers
+even when they have been waiting longer. Urgency-only ranking may
+be preferable when fair handling time and service urgency matter
+more than retention value.
+
+Recommended approach: use urgency first, then churn risk to decide
+which equally urgent tickets should receive retention attention.

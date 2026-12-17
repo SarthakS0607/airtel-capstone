@@ -1,0 +1,25 @@
+{
+    "base_churn_rate": 0.13860971524288107,
+    "urgency_only": {
+        "ticket_count": 25,
+        "distinct_subscribers": 25,
+        "churned_subscribers": 3,
+        "churn_rate": 0.12
+    },
+    "risk_aware": {
+        "ticket_count": 25,
+        "distinct_subscribers": 23,
+        "churned_subscribers": 14,
+        "churn_rate": 0.6086956521739131
+    },
+    "risk_aware_lift": 4.3914357020885335,
+    "low_band_tickets_in_urgency_only": 17,
+    "risk_aware_urgent_tickets": 25,
+    "risk_aware_first_ticket": {
+        "ticket_id": "T0003",
+        "subscriber_id": "S0995",
+        "issue_type": "technical",
+        "risk_band": "High",
+        "churn_probability": 0.7427
+    }
+}
