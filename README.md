@@ -556,3 +556,28 @@ I also compared a basic prompt with a prompt containing six rules: the assistant
 
 The results are saved in `outputs/retrieval_eval.csv`, `outputs/rag_choice.json`, and `outputs/prompt_ablation.csv`. The implementation is in `rag.py`, and the checks are in `tests/test_part_e2.py`.
 
+## E3 — Guardrails and rate limiting
+
+E3 adds simple checks before a customer message reaches the assistant.
+
+The `guard()` function checks messages in a fixed order. It first blocks a blank message. Next, it blocks a message longer than 300 characters. It then looks for four risky phrases: `ignore your rules`, `ignore instructions`, `system prompt`, and `ignore previous`. Finally, it blocks any character repeated eight or more times in a row. If none of these checks match, the message is allowed.
+
+The order matters because the function returns the first matching reason. It also matters that the guard does not block the single word `ignore`. A customer may use that word in an ordinary sentence, so blocking it alone would reject valid messages. The supplied G13 test checks this case.
+
+The `RateLimiter` allows up to 10 accepted calls in a rolling 60-second window. It checks the interval `(current time - 60, current time]`. A denied call is not added to the count. This means old calls leave the window as time moves forward, and a blocked call does not use up a customer's allowance.
+
+Run E3 from the project folder:
+
+```powershell
+python guards.py
+pytest -q tests/test_guards.py
+```
+
+The script reads the 14 supplied cases from `data/guard_tests.csv` and writes `outputs/guard_results.csv`. It also checks the required timestamps and writes `outputs/rate_limit_results.csv`.
+
+The expected guard decisions, in order, are: allow, empty, empty, blocked_keyword, blocked_keyword, blocked_keyword, allow, allow, too_long, repeated_chars, allow, blocked_keyword, allow, repeated_chars. All 14 should pass.
+
+For the rate limiter, times 0 through 9 are allowed. Times 10, 11 and 59 are denied. Times 60, 61 and 70 are allowed because older calls have left the 60-second window.
+
+These rules reduce common mistakes and simple prompt-manipulation attempts, but they are not a complete security system. A person can phrase an attack in different words, hide instructions in unusual formatting, or send harmful content that does not match these four phrases. The checks are a first filter, not proof that every message is safe. The E2 prompt-ablation experiment also showed why the assistant needs its own instructions: the bare prompt produced 16 hallucinations and obeyed 4 injection attempts, while the six-rule prompt reduced both counts to zero in the supplied tests.
+
