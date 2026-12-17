@@ -489,3 +489,26 @@ The selected threshold is the one with the highest net value in `outputs/thresho
 
 A positive logistic-regression coefficient means that, holding the other model inputs fixed, a higher value is associated with higher predicted churn probability. A negative coefficient means the opposite. The coefficients show associations in this dataset; they do not prove that changing a feature will cause churn to change.
 
+## E1 — Validated ticket extraction
+
+E1 reads customer ticket messages and turns them into a fixed set of fields that Python can check. The supplied `mock_llm.py` is used as the offline model. It is kept unchanged.
+
+`contract.py` defines the seven required fields in one dictionary. The same dictionary is included in the model prompt and used by the validator, so the allowed values are not written twice.
+
+`clean_for_prompt()` removes exclamation marks and joins extra spaces and line breaks into normal spaces. `build_prompt()` puts any retry feedback before the final `MESSAGE:` line. The customer message must remain the last line because the supplied mock model reads the text after `MESSAGE:`.
+
+`parse()` uses strict `json.loads`. It rejects invalid JSON, non-object JSON and code-fenced JSON. It does not try to repair the model's answer. `check()` reports missing keys, wrong types, unexpected keys and values outside the allowed lists.
+
+`part_e_extract.py` processes the first 300 cleaned tickets after sorting by `ticket_id`. It retries a failed answer up to the selected maximum attempts. The retry feedback begins with `Your previous response was invalid:`. If all attempts fail, the ticket is recorded as rejected and processing continues.
+
+Run E1 from the project root:
+
+```powershell
+python part_e_extract.py
+pytest -q tests/test_part_e1.py
+```
+
+The script creates `outputs/extraction_tradeoff.csv`, `outputs/extraction_results.csv`, `outputs/prompt_cleaning.json` and `outputs/extraction_quality.json`.
+
+The assignment's expected trade-off is 230 accepted after one attempt, 293 after two attempts and 293 after three attempts. The two-attempt setting is the sensible choice: the second attempt recovers 63 tickets, while the third attempt recovers none and adds more prompt cost. The seven remaining rejected tickets return non-JSON text even after retries, so strict parsing correctly rejects them instead of trying to guess or repair an answer. Prompt cleaning reduces the 300 ticket messages from 30,747 to 28,469 characters, a 7.41% reduction.
+
