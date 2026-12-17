@@ -411,3 +411,81 @@ Run `python part_c_stats.py` from the project root. Run `pytest -q tests/test_ch
 
 `outputs/descriptives.csv`, `outputs/outliers.csv`, `outputs/sampling.csv`, `outputs/clt.json`, `outputs/hypothesis_tests.csv`, `outputs/confidence_intervals.csv`, `outputs/error_rates.csv` and `outputs/pytest_charts.txt`.
 
+## Part D — Churn model, leakage check and outreach threshold
+
+Part D uses the subscriber feature file created in Part B to estimate which customers may leave the service. The model is trained using only information that would be available before the prediction is made.
+
+### What was implemented
+
+`part_d_model.py` performs the full Part D workflow:
+
+- Keeps the original subscriber row order and uses random seed 42.
+- Splits the data into training and test groups.
+- Creates a simple baseline that predicts no churn for everyone.
+- Checks 9 numeric features and 2 possible leakage columns.
+- Compares logistic regression, K-nearest neighbours, decision trees, random forests and gradient boosting (16 configurations).
+- Compares no imbalance correction, class weighting and SMOTE.
+- Tests outreach probability cut-offs from 0.10 to 0.70.
+- Calculates outreach value using the assignment's fixed INR costs and retention assumptions.
+- Exports logistic regression coefficients.
+- Creates out-of-fold churn probabilities for every subscriber and assigns High, Medium or Low risk bands.
+
+### Important terms
+
+**Churn** means a customer stops using the service.
+
+**Data leakage** means giving a model information that would not be known at the time the prediction is supposed to be made. `cancellation_reason` and `retention_offer_declined` are checked as leakage candidates and excluded from the final clean model.
+
+**Recall** tells us what fraction of actual churners the model finds. Higher recall can help the retention team find more customers, but it can also create more unnecessary calls.
+
+**SMOTE** creates extra examples of the smaller class (churners) using training data only. It is never applied to the test data.
+
+**Threshold** is the probability cut-off for deciding who to contact. The selected threshold is based on the assignment's rupee-value formula, not simply on the highest accuracy.
+
+**Out-of-fold score** means each subscriber is scored by a model that did not train on that subscriber. This gives a more honest risk score for the full customer list.
+
+### Run Part D
+
+Run from the repository root:
+
+```bash
+python part_d_model.py
+```
+
+### Generated outputs
+
+The script writes these files to `outputs/`:
+
+- `split_and_baseline.json`
+- `leakage_scan.csv`
+- `leakage_model_comparison.csv`
+- `model_comparison.csv`
+- `imbalance_comparison.csv`
+- `threshold_table.csv`
+- `chosen_threshold.json`
+- `lr_coefficients.csv`
+- `churn_scores.csv`
+- `churn_scores_summary.json`
+
+### D-1. Leakage findings
+
+The two leakage candidates are `retention_offer_declined` and `cancellation_reason`. A declined retention offer and a cancellation reason may only be recorded after the customer has already entered the cancellation process. Using them to predict future churn would give the model information that may not exist at the time the retention team needs to act.
+
+A useful production check is to verify that every model feature has an event timestamp earlier than the prediction timestamp. Any field created after that point should be blocked from model input.
+
+### D-2. Model choice
+
+Use the measured values in `outputs/model_comparison.csv` to select the model with the strongest cross-validation AUC while considering the gap between training and validation performance. Logistic regression is easier to explain and is the reference model for the business-threshold calculation. Complex trees or forests that nearly memorise training data but perform less well in cross-validation are rejected because they are more likely to overfit.
+
+### D-3. Imbalance strategy
+
+The comparison in `outputs/imbalance_comparison.csv` shows the trade-off between accuracy and recall. Class weighting is a practical choice for a retention call list when finding more churners matters more than maximising overall accuracy. In this run, recall increased from about 0.35 to 0.76, while accuracy fell from about 0.885 to 0.791. Its cost is that more non-churners may be contacted, reducing precision and increasing unnecessary calls.
+
+### D-4. Threshold economics
+
+The selected threshold is the one with the highest net value in `outputs/threshold_table.csv`. The assignment values a retained customer at INR 4,800, assumes 35% of contacted churners are retained, and charges INR 500 per contact. The comparison also shows what happens if contact cost doubles to INR 1,000. The F1-optimal threshold and net-value threshold need not be the same because F1 does not include money.
+
+### D-5. Reading coefficients
+
+A positive logistic-regression coefficient means that, holding the other model inputs fixed, a higher value is associated with higher predicted churn probability. A negative coefficient means the opposite. The coefficients show associations in this dataset; they do not prove that changing a feature will cause churn to change.
+
