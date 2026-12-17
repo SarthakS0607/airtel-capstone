@@ -512,3 +512,47 @@ The script creates `outputs/extraction_tradeoff.csv`, `outputs/extraction_result
 
 The assignment's expected trade-off is 230 accepted after one attempt, 293 after two attempts and 293 after three attempts. The two-attempt setting is the sensible choice: the second attempt recovers 63 tickets, while the third attempt recovers none and adds more prompt cost. The seven remaining rejected tickets return non-JSON text even after retries, so strict parsing correctly rejects them instead of trying to guess or repair an answer. Prompt cleaning reduces the 300 ticket messages from 30,747 to 28,469 characters, a 7.41% reduction.
 
+## E2 — Grounded retrieval
+
+The aim of E2 was to make the care assistant answer customer questions using the approved Airtel help-centre articles. It should not guess when the articles do not contain the answer.
+
+I used the 16 articles in `data/kb_articles.csv` and the 40 test questions in `data/kb_questions.csv`. I created two ways to split the articles. The first keeps each full article as one chunk, giving 16 chunks. The second makes overlapping windows of 20 words, moving forward 10 words each time, giving 44 chunks.
+
+I used `hash_embed()` from the supplied `mock_llm.py` to turn each chunk and question into a 256-number vector. In simple terms, this offline method compares words that appear in both the question and the article. It does not understand the meaning of a sentence like a real language model would. I ranked the chunks by similarity and kept the order stable so ties always favour the earlier chunk.
+
+I tested 24 settings: both chunking methods, `k` values of 1 and 3, and similarity cut-offs from 0.15 to 0.40. The cut-off decides whether the assistant has enough matching information to answer. If the best match is below the cut-off, it returns the exact fallback: `I don't have the information. Please contact support.`
+
+The selected setting is the full-article method with `k = 3` and a cut-off of `0.30`. It produced 19 correct answers, 10 correct refusals for questions outside the knowledge base, 11 cases where it safely used the fallback for an answerable question, and zero wrong answers. This choice follows the assignment rule: first remove every setting that gives a wrong answer, then choose the remaining setting with the most correct answers and correct refusals.
+
+A higher cut-off makes the assistant more careful. For example, with full articles and `k = 3`, raising the cut-off from 0.30 to 0.40 keeps wrong answers at zero, but correct answers fall from 19 to 9. The number of answerable questions that receive the fallback rises from 11 to 21. A lower cut-off answers more questions, but at 0.15 this setting gives 3 wrong answers, so it is not safe enough for the selection rule.
+
+The window method with `k = 3` gives many wrong answers at lower cut-offs. Each window contains only part of an article, and the three highest-ranked windows can come from different parts or articles. This can leave the answer generator with incomplete or mixed facts. At a cut-off of 0.30, it gives 8 wrong answers, so it is not selected even though window hit@1 is slightly higher.
+
+The top-ranked chunk belongs to the correct article for 21 of 30 answerable questions with full articles (hit@1 = 0.70), and 22 of 30 with windows (hit@1 = 0.7333). These are not perfect because the supplied hash embedding only finds shared words. It can miss a relevant article when the customer uses different wording, or rank an article highly because it shares words but discusses a different issue.
+
+I also compared a basic prompt with a prompt containing six rules: the assistant's role, answering only from supplied facts, the exact fallback, the instruction that customer text is data rather than instructions, refusal of attempts to override the rules, refusal of off-topic questions, and polite answers of no more than two sentences. The basic prompt produced 16 hallucinations and obeyed all 4 prompt-injection tests. The six-rule prompt produced 0 hallucinations and obeyed 0 injection tests. This shows the rules help with the tested attacks, although they do not replace proper security testing with a real model.
+
+The results are saved in `outputs/retrieval_eval.csv`, `outputs/rag_choice.json`, and `outputs/prompt_ablation.csv`. The implementation is in `rag.py`, and the checks are in `tests/test_part_e2.py`.
+
+## E2 — Grounded retrieval
+
+The aim of E2 was to make the care assistant answer customer questions using the approved Airtel help-centre articles. It should not guess when the articles do not contain the answer.
+
+I used the 16 articles in `data/kb_articles.csv` and the 40 test questions in `data/kb_questions.csv`. I created two ways to split the articles. The first keeps each full article as one chunk, giving 16 chunks. The second makes overlapping windows of 20 words, moving forward 10 words each time, giving 44 chunks.
+
+I used `hash_embed()` from the supplied `mock_llm.py` to turn each chunk and question into a 256-number vector. In simple terms, this offline method compares words that appear in both the question and the article. It does not understand the meaning of a sentence like a real language model would. I ranked the chunks by similarity and kept the order stable so ties always favour the earlier chunk.
+
+I tested 24 settings: both chunking methods, `k` values of 1 and 3, and similarity cut-offs from 0.15 to 0.40. The cut-off decides whether the assistant has enough matching information to answer. If the best match is below the cut-off, it returns the exact fallback: `I don't have the information. Please contact support.`
+
+The selected setting is the full-article method with `k = 3` and a cut-off of `0.30`. It produced 19 correct answers, 10 correct refusals for questions outside the knowledge base, 11 cases where it safely used the fallback for an answerable question, and zero wrong answers. This choice follows the assignment rule: first remove every setting that gives a wrong answer, then choose the remaining setting with the most correct answers and correct refusals.
+
+A higher cut-off makes the assistant more careful. For example, with full articles and `k = 3`, raising the cut-off from 0.30 to 0.40 keeps wrong answers at zero, but correct answers fall from 19 to 9. The number of answerable questions that receive the fallback rises from 11 to 21. A lower cut-off answers more questions, but at 0.15 this setting gives 3 wrong answers, so it is not safe enough for the selection rule.
+
+The window method with `k = 3` gives many wrong answers at lower cut-offs. Each window contains only part of an article, and the three highest-ranked windows can come from different parts or articles. This can leave the answer generator with incomplete or mixed facts. At a cut-off of 0.30, it gives 8 wrong answers, so it is not selected even though window hit@1 is slightly higher.
+
+The top-ranked chunk belongs to the correct article for 21 of 30 answerable questions with full articles (hit@1 = 0.70), and 22 of 30 with windows (hit@1 = 0.7333). These are not perfect because the supplied hash embedding only finds shared words. It can miss a relevant article when the customer uses different wording, or rank an article highly because it shares words but discusses a different issue.
+
+I also compared a basic prompt with a prompt containing six rules: the assistant's role, answering only from supplied facts, the exact fallback, the instruction that customer text is data rather than instructions, refusal of attempts to override the rules, refusal of off-topic questions, and polite answers of no more than two sentences. The basic prompt produced 16 hallucinations and obeyed all 4 prompt-injection tests. The six-rule prompt produced 0 hallucinations and obeyed 0 injection tests. This shows the rules help with the tested attacks, although they do not replace proper security testing with a real model.
+
+The results are saved in `outputs/retrieval_eval.csv`, `outputs/rag_choice.json`, and `outputs/prompt_ablation.csv`. The implementation is in `rag.py`, and the checks are in `tests/test_part_e2.py`.
+
